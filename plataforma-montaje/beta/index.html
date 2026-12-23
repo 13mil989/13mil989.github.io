@@ -66,10 +66,41 @@
   function msg(t, cls) { var m = $('puMsg'); m.textContent = t || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
   function cargando(t) { $('puCarga').hidden = !t; $('puCargaT').textContent = t || ''; if (t) $('puForm').hidden = true; }
   function pedirLogin(err) { cargando(''); $('puForm').hidden = false; $('puBtn').disabled = false; msg(err || '', err ? 'err' : ''); setTimeout(function () { ($('puEmail').value ? $('puPass') : $('puEmail')).focus(); }, 30); }
-  async function olvidarCopia() { try { await caches.delete(CK); } catch (e) {} try { localStorage.removeItem(VK); } catch (e) {} }
+  async function olvidarCopia() { try { await caches.delete(CK); } catch (e) {} try { localStorage.removeItem(VK); localStorage.removeItem(CK + ':sal'); } catch (e) {} }
   // del enlace del correo (recuperar contraseña o confirmar cuenta): el token viene en la dirección; se deja ahí para que la plataforma lo use
   function tokenDeLaDireccion() { try { var h = new URLSearchParams(location.hash.replace(/^#/, '')); return h.get('access_token'); } catch (e) { return null; } }
   async function token() { var t = tokenDeLaDireccion(); if (t) return t; var r = await sb.auth.getSession(); return r.data.session ? r.data.session.access_token : null; }
+  // (medida 3) la copia sin conexión se guarda CIFRADA (AES-GCM). La llave sale de la cuenta con sesión en este equipo y de una sal
+  // propia del equipo: la copia no se puede leer desde el almacenamiento del navegador ni abrir en otra cuenta o equipo.
+  function b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function deb64(t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  async function llave() {
+    try {
+      var r = await sb.auth.getSession(), ses = r.data.session; if (!ses || !window.crypto || !crypto.subtle) return null;
+      var sal = null; try { sal = localStorage.getItem(CK + ':sal'); } catch (e) {}
+      if (!sal) { sal = b64(crypto.getRandomValues(new Uint8Array(16))); try { localStorage.setItem(CK + ':sal', sal); } catch (e) { return null; } }
+      var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(ses.user.id + '|' + ENT), 'PBKDF2', false, ['deriveKey']);
+      return await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: deb64(sal), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    } catch (e) { return null; }
+  }
+  async function guardarCopia(cache, html, v) {
+    var k = await llave(); if (!cache || !k) return;
+    try {
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(html)));
+      var todo = new Uint8Array(12 + c.length); todo.set(iv, 0); todo.set(c, 12);
+      await cache.put('app', new Response(todo, { headers: { 'Content-Type': 'application/octet-stream' } }));
+      localStorage.setItem(VK, v || '');
+    } catch (e) {}
+  }
+  async function leerCopia(cache) {
+    try {
+      var r = cache && await cache.match('app'); if (!r) return null;
+      var k = await llave(); if (!k) return null;
+      var b = new Uint8Array(await r.arrayBuffer()); if (b.length < 13) return null;
+      return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)));
+    } catch (e) { return null; }   // copia vieja sin cifrar, de otra cuenta o dañada: se vuelve a bajar
+  }
   function pintar(html) {
     try { sb.auth.stopAutoRefresh(); } catch (e) {}
     window.__PUERTA = { entorno: ENT, at: Date.now() };
@@ -86,17 +117,17 @@
       if (rv.status === 401 || rv.status === 403) { var j = await rv.json().catch(function () { return {}; }); await olvidarCopia(); if (rv.status === 401) { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} } return pedirLogin(j.error || 'Vuelve a iniciar sesión.'); }
       if (!rv.ok) throw new Error('HTTP ' + rv.status);
       var v = (await rv.json()).version, vl = null; try { vl = localStorage.getItem(VK); } catch (e) {}
-      if (cache && v && vl === v) { var c = await cache.match('app'); if (c) return pintar(await c.text()); }
+      if (cache && v && vl === v) { var c = await leerCopia(cache); if (c) return pintar(c); }
       cargando('Descargando la versión ' + (v || '') + '…');
       var r = await fetch(FN, { headers: H, cache: 'no-store' });
       if (!r.ok) { var j2 = await r.json().catch(function () { return {}; }); throw new Error(j2.error || ('HTTP ' + r.status)); }
       var html = await r.text();
-      if (cache) { try { await cache.put('app', new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); localStorage.setItem(VK, v || ''); } catch (e) {} }
+      await guardarCopia(cache, html, v);
       pintar(html);
     } catch (e) {
       // sin conexión: la copia que ya bajó este usuario en este equipo
-      var c2 = cache && await cache.match('app');
-      if (c2) return pintar(await c2.text());
+      var c2 = await leerCopia(cache);
+      if (c2) return pintar(c2);
       cargando(''); msg('No se pudo abrir la plataforma: ' + (e && e.message || e) + '. Revisa tu conexión e intenta de nuevo.', 'err'); $('puForm').hidden = !!t;
     }
   }
