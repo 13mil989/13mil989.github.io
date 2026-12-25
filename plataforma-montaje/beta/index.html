@@ -26,18 +26,27 @@
   .pu .lnk { display: flex; justify-content: space-between; gap: .5rem; margin-top: .8rem; font-size: 12px; }
   .pu .lnk a { color: #fdba74; text-decoration: none; cursor: pointer; } .pu .lnk span { color: #9aa4b2; }
   .pu .msg { min-height: 1.2rem; margin-top: .8rem; font-size: 12.5px; color: #cbd5e1; } .pu .msg.err { color: #fca5a5; } .pu .msg.ok { color: #86efac; }
-  .pu .carga { display: flex; gap: .6rem; align-items: center; color: #cbd5e1; padding: .4rem 0; }
-  .pu .carga b { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid #586172; border-top-color: #d0743f; animation: g .8s linear infinite; }
-  @keyframes g { to { transform: rotate(360deg); } }
   .pu .leg { margin-top: 1.1rem; padding-top: .7rem; border-top: 1px solid #454d5a; color: #7c8594; font-size: 10.5px; line-height: 1.35; }
+  /* (V06.70) mientras abre: la misma pantalla de carga de la plataforma, para que se vea una sola. La tarjeta sale solo si hay que iniciar sesión */
+  .cub { position: fixed; inset: 0; z-index: 5; background: #fff; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; font: 600 16px/1.3 Inter, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #0f172a; }
+  .cub .lg { width: 56px; height: 56px; border-radius: 14px; background: #9a3b1f; display: grid; place-items: center; }
+  .cub .br { width: 140px; height: 4px; border-radius: 9px; background: #eef2f6; overflow: hidden; } .cub .br i { display: block; width: 40%; height: 100%; background: #9a3b1f; border-radius: 9px; animation: bb 1.1s ease-in-out infinite; }
+  .cub .tx { position: absolute; top: calc(50% + 72px); left: 16px; right: 16px; text-align: center; font-weight: 400; font-size: 13px; color: #64748b; }
+  @keyframes bb { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+  @media (prefers-reduced-motion: reduce) { .cub i { animation: none !important; } }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
+<div class="cub" id="puCarga" role="status">
+  <div class="lg"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/></svg></div>
+  <div>Plataforma de Montaje</div>
+  <div class="br"><i></i></div>
+  <div class="tx" id="puCargaT"></div>
+</div>
 <main class="pu" id="pu">
   <h1><i>🏗</i>Plataforma de Montaje<span class="ent" id="puEnt" hidden>PRUEBAS</span></h1>
   <div class="sub">Acceso solo para usuarios autorizados.</div>
-  <div class="carga" id="puCarga"><b></b><span id="puCargaT">Verificando tu sesión…</span></div>
   <form id="puForm" hidden autocomplete="on">
     <label for="puEmail">Correo</label>
     <input id="puEmail" type="email" autocomplete="username" required>
@@ -107,7 +116,7 @@
     document.open(); document.write(html); document.close();
   }
   async function entrar() {
-    cargando('Abriendo la plataforma…');
+    cargando(' ');
     var t = await token();
     if (!t) { await olvidarCopia(); return pedirLogin(); }
     var cache = null; try { cache = await caches.open(CK); } catch (e) {}
