@@ -67,7 +67,12 @@
     produccion: ['https://hclixocfikqfidduymwc.supabase.co', 'sb_publishable_MPT9W8WwoCJlukbCKd5R8A_9mqV5J6z'],
     pruebas: ['https://fvecdinnaluwlxcihvhj.supabase.co', 'sb_publishable_7iYdYuUJygOGVO-GUwv0Jg_e8DL1CLx']
   }[ENT];
-  var FN = CFG[0] + '/functions/v1/app', CK = 'plat-app-' + ENT, VK = CK + ':v';
+  // (V06.78) el celular baja su propio programa (solo Obras, IFC original, Montaje y Fotos: seis veces más ligero). La computadora, el completo.
+  // Para abrir la plataforma completa en un celular: …/beta/?completa=1 (y el levantamiento con cámara, ?ra=1)
+  var COMPLETA = /[?&](completa|ra)=1/.test(location.search);
+  var MOVIL = !COMPLETA && ((matchMedia('(pointer: coarse)').matches && matchMedia('(max-width: 1100px)').matches) || /PlataformaMontajeApp/.test(navigator.userAgent));
+  if (COMPLETA) { try { localStorage.setItem('plat_movil', 'completa'); } catch (e) {} }
+  var FN = CFG[0] + '/functions/v1/app' + (MOVIL ? '?v=movil' : '?v=completa'), CK = 'plat-app-' + ENT + (MOVIL ? '-movil' : ''), VK = CK + ':v';
   var $ = function (id) { return document.getElementById(id); };
   if (ENT === 'pruebas') $('puEnt').hidden = false;
   // la sesión es la misma que usa la plataforma (mismo almacenamiento); aquí no se renueva sola para no competir con ella
@@ -100,6 +105,7 @@
       var todo = new Uint8Array(12 + c.length); todo.set(iv, 0); todo.set(c, 12);
       await cache.put('app', new Response(todo, { headers: { 'Content-Type': 'application/octet-stream' } }));
       localStorage.setItem(VK, v || '');
+      if (MOVIL) { var viejo = 'plat-app-' + ENT; await caches.delete(viejo); localStorage.removeItem(viejo + ':v'); localStorage.removeItem(viejo + ':sal'); localStorage.removeItem('plat_movil'); }   // ya con el programa ligero guardado, se borra la copia del completo
     } catch (e) {}
   }
   async function leerCopia(cache) {
@@ -121,12 +127,14 @@
     if (!t) { await olvidarCopia(); return pedirLogin(); }
     var cache = null; try { cache = await caches.open(CK); } catch (e) {}
     var H = { Authorization: 'Bearer ' + t, apikey: CFG[1] };
+    var vl0 = null; try { vl0 = localStorage.getItem(VK); } catch (e) {}
+    var copia = cache && vl0 ? leerCopia(cache) : null;   // se abre la copia mientras se pregunta la versión: arranca antes
     try {
-      var rv = await fetch(FN + '?solo=version', { headers: H, cache: 'no-store' });
+      var rv = await fetch(FN + '&solo=version', { headers: H, cache: 'no-store' });
       if (rv.status === 401 || rv.status === 403) { var j = await rv.json().catch(function () { return {}; }); await olvidarCopia(); if (rv.status === 401) { try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} } return pedirLogin(j.error || 'Vuelve a iniciar sesión.'); }
       if (!rv.ok) throw new Error('HTTP ' + rv.status);
       var v = (await rv.json()).version, vl = null; try { vl = localStorage.getItem(VK); } catch (e) {}
-      if (cache && v && vl === v) { var c = await leerCopia(cache); if (c) return pintar(c); }
+      if (copia && v && vl === v) { var c = await copia; if (c) return pintar(c); }
       cargando('Descargando la versión ' + (v || '') + '…');
       var r = await fetch(FN, { headers: H, cache: 'no-store' });
       if (!r.ok) { var j2 = await r.json().catch(function () { return {}; }); throw new Error(j2.error || ('HTTP ' + r.status)); }
@@ -135,7 +143,7 @@
       pintar(html);
     } catch (e) {
       // sin conexión: la copia que ya bajó este usuario en este equipo
-      var c2 = await leerCopia(cache);
+      var c2 = await (copia || leerCopia(cache));
       if (c2) return pintar(c2);
       cargando(''); msg('No se pudo abrir la plataforma: ' + (e && e.message || e) + '. Revisa tu conexión e intenta de nuevo.', 'err'); $('puForm').hidden = !!t;
     }
@@ -155,7 +163,7 @@
   async function hayNueva() {
     try {
       var t = await token(); if (!t) return false;
-      var rv = await fetch(FN + '?solo=version', { headers: { Authorization: 'Bearer ' + t, apikey: CFG[1] }, cache: 'no-store' });
+      var rv = await fetch(FN + '&solo=version', { headers: { Authorization: 'Bearer ' + t, apikey: CFG[1] }, cache: 'no-store' });
       if (!rv.ok) return false;
       var v = (await rv.json()).version, vl = null; try { vl = localStorage.getItem(VK); } catch (e) {}
       return !!(v && vl && v !== vl);
