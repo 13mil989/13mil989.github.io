@@ -1,6 +1,7 @@
 /* Plataforma de Montaje · guarda el programa en el equipo para que abra sin señal.
    - La página (index.html): primero la red (así llegan las versiones nuevas); sin red, la última copia.
    - Librerías (vendor/): la copia guardada al instante y se renueva por detrás.
+   - Librerías de las CDN (PDF, OCR, ortofoto): se guardan la primera vez y después se usan sin red.
    - Todo lo demás (Supabase, archivos de obra, revisión de versión) pasa directo a la red. */
 const BASE = new URL('./', self.location).pathname;
 const PRUEBAS = BASE.includes('/beta/');                          // la copia de pruebas guarda aparte
@@ -21,7 +22,16 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  // (V06.52) librerías de las CDN (PDF, OCR, ortofoto): se guardan la primera vez y luego abren sin señal
+  if (url.origin !== self.location.origin) {
+    if (!/^(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|tessdata\.projectnaptha\.com)$/.test(url.hostname)) return;
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE), hit = await c.match(req);
+      if (hit) return hit;
+      const r = await fetch(req); if (r && (r.ok || r.type === 'opaque')) { try { await c.put(req, r.clone()); } catch (x) {} } return r;
+    })());
+    return;
+  }
   if (url.searchParams.has('nv')) return;                         // revisión de versión nueva: siempre a la red
   const path = url.pathname;
   if (path.startsWith(BASE + 'beta/')) return;                     // la versión de pruebas tiene su propia copia guardada (beta/sw.js)
