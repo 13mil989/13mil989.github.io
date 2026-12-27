@@ -5,3 +5,6 @@ three.js 0.160.0 (three.module.js, OrbitControls.js) — MIT License — https:/
 web-ifc 0.0.57 (web-ifc-api.js, web-ifc.wasm, web-ifc-mt.wasm) — Mozilla Public License 2.0 — https://github.com/ThatOpen/engine_web-ifc
 @supabase/supabase-js 2.119.2 (supabase.js, UMD) — MIT License — https://github.com/supabase/supabase-js
 SheetJS xlsx 0.18.5 (xlsx.full.min.js) — Apache License 2.0 — https://github.com/SheetJS/sheetjs
+
+fonts/inter-latin-*-normal.woff2 — Inter (Rasmus Andersson), versión 4 vía @fontsource/inter 5.3.2.
+Licencia: SIL Open Font License 1.1 — https://openfontlicense.org
