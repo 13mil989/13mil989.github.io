@@ -54,8 +54,8 @@
   <h1><i>🏗</i>Plataforma de Montaje<span class="ent" id="puEnt" hidden>PRUEBAS</span></h1>
   <div class="sub">Acceso solo para usuarios autorizados.</div>
   <form id="puForm" hidden autocomplete="on">
-    <label for="puEmail">Correo</label>
-    <input id="puEmail" type="email" autocomplete="username" required>
+    <label for="puEmail">Usuario o correo</label>
+    <input id="puEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="puPass">Contraseña</label>
     <input id="puPass" type="password" autocomplete="current-password" required>
     <button type="submit" id="puBtn">Entrar</button>
@@ -154,14 +154,19 @@
       cargando(''); msg('No se pudo abrir la plataforma: ' + (e && e.message || e) + '. Revisa tu conexión e intenta de nuevo.', 'err'); $('puForm').hidden = !!t;
     }
   }
+  // (V07.04) las cuentas sin correo que crea el administrador entran con su nombre de usuario («invitado» → invitado@usuarios.montaje),
+  // igual que en la ventana de acceso de la plataforma
+  var DOMINIO_US = 'usuarios.montaje';
+  function correoDeEntrada(v) { v = String(v || '').trim().toLowerCase(); return v.indexOf('@') < 0 && v ? v + '@' + DOMINIO_US : v; }
   $('puForm').addEventListener('submit', async function (ev) {
     ev.preventDefault(); $('puBtn').disabled = true; msg('');
-    var r = await sb.auth.signInWithPassword({ email: $('puEmail').value.trim(), password: $('puPass').value });
-    if (r.error) { $('puBtn').disabled = false; return msg(/invalid/i.test(r.error.message) ? 'Correo o contraseña incorrectos.' : r.error.message, 'err'); }
+    var r = await sb.auth.signInWithPassword({ email: correoDeEntrada($('puEmail').value), password: $('puPass').value });
+    if (r.error) { $('puBtn').disabled = false; return msg(/invalid/i.test(r.error.message) ? 'Usuario o contraseña incorrectos.' : r.error.message, 'err'); }
     $('puPass').value = ''; entrar();
   });
   $('puOlvide').addEventListener('click', async function () {
     var e = $('puEmail').value.trim(); if (!e) { msg('Escribe tu correo y vuelve a pulsar «¿Olvidaste tu contraseña?».', 'err'); $('puEmail').focus(); return; }
+    if (e.indexOf('@') < 0) { msg('Las cuentas con nombre de usuario no tienen correo: pide una contraseña nueva al administrador.', 'err'); return; }
     var r = await sb.auth.resetPasswordForEmail(e, { redirectTo: location.origin + location.pathname });
     msg(r.error ? r.error.message : 'Te enviamos un correo para crear una contraseña nueva.', r.error ? 'err' : 'ok');
   });
