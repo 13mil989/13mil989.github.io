@@ -8,3 +8,6 @@ SheetJS xlsx 0.18.5 (xlsx.full.min.js) — Apache License 2.0 — https://github
 
 fonts/inter-latin-*-normal.woff2 — Inter (Rasmus Andersson), versión 4 vía @fontsource/inter 5.3.2.
 Licencia: SIL Open Font License 1.1 — https://openfontlicense.org
+
+maplibre/maplibre-gl.js, maplibre-gl.css — MapLibre GL JS 5.24.2 (https://github.com/maplibre/maplibre-gl-js), licencia BSD de 3 cláusulas (texto completo en maplibre/LICENSE.txt).
+Mapa base del «🗺 Mapa» del portal: estilo «liberty» de OpenFreeMap (https://openfreemap.org), datos © colaboradores de OpenStreetMap (ODbL). Se carga desde la red; la atribución se muestra en el mapa.
